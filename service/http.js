@@ -36,6 +36,7 @@ async function business(req, url, clerk, res) {
       if (area === 'stock') return clerk.stock(url.searchParams.get('state'));
       if (area === 'catalog') return clerk.catalog();
       if (area === 'payments') return clerk.payments(url.searchParams.get('sale'));
+      if (area === 'handovers' || area === 'handover') return clerk.handovers();
       if (area === 'closeout') {
         const bundle=clerk.closeout(url.searchParams.get('start'),url.searchParams.get('end'));
         if (url.searchParams.get('download') === '1') {
@@ -52,6 +53,7 @@ async function business(req, url, clerk, res) {
       if (area === 'stock') return clerk.shelf(id);
       if (area === 'journal') return clerk.journal(id);
       if (area === 'payments') return clerk.lookupPayment(id);
+      if (area === 'handovers') return clerk.handover(id);
     }
   } else if (req.method === 'POST') {
     const body = await fields(req);
@@ -59,15 +61,24 @@ async function business(req, url, clerk, res) {
       if (area === 'sale') return clerk.saleEntry(body);
       if (area === 'case') return clerk.claimEntry(body);
       if (area === 'stock') return clerk.count(body);
+      if (area === 'handovers' || area === 'handover') return clerk.handoverEntry(body);
     }
     if (path.length === 2 && area === 'custody') return clerk.custody(id, body);
     if (path.length === 3 && area === 'case') {
       if (action === 'receive') return clerk.receive(id, body);
       if (action === 'settle') return clerk.complete(id, body);
       if (action === 'cancel') return clerk.cancel(id, body);
+      if (action === 'return') return clerk.returnCase(id, body);
     }
   }
   throw new CounterError('missing-route', '没有该业务入口', 404);
+}
+
+function shellNav() {
+  return '<header><aside>零售售后</aside><h1>童装换退服务台</h1><nav>' +
+    '<a href="/" data-open="queue">柜台</a><a href="/?view=stock" data-open="stock">库存与保管</a>' +
+    '<a href="/?view=handover" data-open="handover">跨班交接</a>' +
+    '<a href="/?view=payments" data-open="payments">结算凭证</a><a href="/?view=closeout" data-open="closeout">对账</a></nav></header>';
 }
 
 function shell(manifest, single) {
@@ -75,9 +86,7 @@ function shell(manifest, single) {
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>童装换退服务台</title><link rel="stylesheet" href="/static/' + manifest.css + '"></head>' +
-    '<body><header><aside>零售售后</aside><h1>童装换退服务台</h1><nav>' +
-    '<a href="/" data-open="queue">柜台</a><a href="/?view=stock" data-open="stock">库存与保管</a>' +
-    '<a href="/?view=payments" data-open="payments">结算凭证</a><a href="/?view=closeout" data-open="closeout">对账</a></nav></header>' +
+    '<body>' + shellNav() +
     '<main id="counter" aria-busy="true"><p>正在打开柜台</p></main>' +
     '<footer>演示小票、价格及售后规则</footer><script type="module" src="/static/' +
     entry + '"></script></body></html>';

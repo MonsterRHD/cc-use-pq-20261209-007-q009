@@ -32,6 +32,23 @@ function cancelForm(context, claim, base) {
   return section;
 }
 
+function returnForm(context, claim, base) {
+  const note = textarea('归还说明');
+  const output = box();
+  const keeper = claim.custodyItem?.keeper ?? '柜台保管';
+  return panel('当前保管人终止办理并归还',
+    pairs([
+      ['当前保管人', keeper],
+      ['保管签', claim.custodyItem?.tag ?? '—'],
+      ['实物状态', state(claim.custodyItem?.state ?? 'at-counter')],
+    ]),
+    n('p',{ class:'hint' },'顾客来取尚未结算的原衣时，由当前保管人终止本售后并把原物归还原主。已正式退款或已结算的商品不走此路径，退款与隔离记录仍可查询。'),
+    field('归还说明',note),
+    commit('终止办理并归还原物',output,() => [base + '/return',{
+      actor:'XI',note:note.value,expected:claim.version,
+    }], () => context.live() && context.refresh()),output);
+}
+
 function currentClaim(context, claim) {
   const values = [
     ['商品',claim.title],['小票',open(context,'sale',claim.sale,claim.sale)],
@@ -40,7 +57,8 @@ function currentClaim(context, claim) {
   ];
   if (claim.hold) values.push(['替换规格',claim.hold.shelf.title],['仓内可用',claim.hold.shelf.available],
     ['换货预留',claim.hold.active ? '已保留至 ' + claim.hold.until : '当前未保留']);
-  if (claim.custodyItem) values.push(['保管签',claim.custodyItem.tag],['实物',state(claim.custodyItem.state)]);
+  if (claim.custodyItem) values.push(['保管签',claim.custodyItem.tag],['实物',state(claim.custodyItem.state)],
+    ['当前保管人',claim.custodyItem.keeper ?? '柜台保管']);
   if (claim.settlement) values.push(['结算凭证',open(context,'payments',claim.settlement.reference,claim.settlement.reference)]);
   return panel('售后事实',pairs(values));
 }
@@ -50,13 +68,16 @@ export async function render(context) {
   const claim = await get(base);
   if (!context.live()) return;
   const valid = ['review','received'].includes(claim.status);
-  context.root.replaceChildren(n('div',{ class:'heading' },n('h2',{},'售后 ' + claim.id),open(context,'queue','','返回柜台')),
+  context.root.replaceChildren(...[
+    n('div',{ class:'heading' },n('h2',{},'售后 ' + claim.id),open(context,'queue','','返回柜台')),
     currentClaim(context,claim),
     claim.status === 'review' ? receiptForm(context,claim,base) : null,
     claim.status === 'received' ? settleForm(context,claim,base) : null,
+    claim.status === 'received' && claim.custodyItem?.state === 'at-counter'
+      ? returnForm(context,claim,base) : null,
     valid ? cancelForm(context,claim,base) : null,
     panel('办理过程',table(['步骤','岗位','说明','时间'],claim.events.map(event => [
-      names[event.type],event.actor,event.note,event.at,
+      names[event.type] ?? event.type,event.actor,event.note,event.at,
     ]))),
-  );
+  ].filter(Boolean));
 }

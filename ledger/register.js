@@ -6,8 +6,15 @@ import { saleUnits } from './sales.js';
 import { activeHold } from './shelf.js';
 
 export function empty() {
-  return { schema: 1, serial: 0, next: 1, variants: {}, sales: {}, claims: {},
-    custody: {}, counts: [], receipts: {} };
+  return { schema: 1, serial: 0, next: 1, handoverSeq: 1, variants: {}, sales: {}, claims: {},
+    custody: {}, handovers: [], counts: [], receipts: {} };
+}
+
+function migrate(data) {
+  if (!Array.isArray(data.handovers)) data.handovers = [];
+  if (!Number.isSafeInteger(data.handoverSeq) || data.handoverSeq < 1) {
+    data.handoverSeq = data.handovers.length + 1;
+  }
 }
 
 function canonical(value) {
@@ -21,7 +28,9 @@ export function validate(data, now) {
   const check = (valid, label) => requireFact(valid, 'ledger', '档案不一致 · ' + label, 500);
   check(data?.schema === 1 && Number.isSafeInteger(data.serial) && data.serial >= 0, '档案版本');
   check(Number.isSafeInteger(data.next) && data.next > 0, '售后流水');
-  check(data.variants && data.sales && data.claims && data.custody && data.receipts && Array.isArray(data.counts), '栏目');
+  check(data.variants && data.sales && data.claims && data.custody && data.receipts
+    && Array.isArray(data.counts) && Array.isArray(data.handovers), '栏目');
+  check(Number.isSafeInteger(data.handoverSeq) && data.handoverSeq >= 1, '交接流水');
   const units = new Map(Object.values(data.sales).map(sale => [sale.id, saleUnits(sale)]));
   const used = new Set();
   const settlements = new Set();
@@ -65,7 +74,38 @@ export function validate(data, now) {
     check(tag === item.tag && data.claims[item.claim]?.custody === tag, '保管签 ' + tag);
     check(item.changes.length <= 1 && (item.changes.at(-1)?.state ?? 'at-counter') === item.state,
       '实物交接 ' + tag);
+    if (item.lastHandover) {
+      const handover = data.handovers.find(row => row.id === item.lastHandover);
+      const line = handover?.lines.find(row => row.tag === tag);
+      check(line && line.custodian === item.keeper, '当前保管人 ' + tag);
+    }
   }
+  const handoverIds = new Set();
+  for (const handover of data.handovers) {
+    check(handover && /^H[1-9]\d*$/.test(handover.id), '交接单号');
+    check(!handoverIds.has(handover.id) && Number(handover.id.slice(1)) < data.handoverSeq,
+      '交接流水 ' + handover.id);
+    handoverIds.add(handover.id);
+    check(handover.status === 'closed'
+      && typeof handover.fromClerk === 'string' && handover.fromClerk.trim()
+      && typeof handover.toClerk === 'string' && handover.toClerk.trim()
+      && handover.fromClerk !== handover.toClerk, '交接班人 ' + handover.id);
+    check(Array.isArray(handover.lines) && handover.lines.length >= 1, '交接明细 ' + handover.id);
+    const lineTags = new Set();
+    for (const line of handover.lines) {
+      check(['received', 'not-handed'].includes(line.outcome), '交接结果 ' + handover.id);
+      const item = data.custody[line.tag];
+      check(item && line.tag === item.tag && line.claim === item.claim
+        && line.variant === item.variant && line.unit === item.unit, '交接快照 ' + handover.id + '/' + line.tag);
+      check(typeof line.custodian === 'string' && line.custodian.trim().length > 0,
+        '交接保管人 ' + line.tag);
+      if (line.outcome === 'received') check(line.custodian === handover.toClerk,
+        '接收保管人 ' + line.tag);
+      check(!lineTags.has(line.tag), '交接重复件 ' + line.tag);
+      lineTags.add(line.tag);
+    }
+  }
+  check(data.handoverSeq === data.handovers.length + 1, '交接序号不连续');
   const revisions = new Set();
   for (const receipt of Object.values(data.receipts)) {
     check(Number.isSafeInteger(receipt.serial) && receipt.serial > 0 && receipt.serial <= data.serial,
@@ -123,6 +163,7 @@ export class Ledger {
     this.write = write;
     try {
       this.#data = JSON.parse(readFileSync(path, 'utf8'));
+      migrate(this.#data);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       this.#data = seed();

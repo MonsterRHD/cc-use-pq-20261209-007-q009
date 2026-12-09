@@ -28,8 +28,10 @@ function form(context, receipt) {
     const alternatives = receipt.variants[original.variant];
     replacement = select('换货规格', alternatives.map(row =>
       [row.id,row.title + ' · 可用 ' + row.available, row.available === 0]));
-    candidate.replaceChildren(pairs([['该件实际实付',money(original.paid)]]),
-      remedy.value === 'exchange' ? field('换货规格',replacement) : null);
+    candidate.replaceChildren(...[
+      pairs([['该件实际实付', money(original.paid)]]),
+      remedy.value === 'exchange' ? field('换货规格', replacement) : null,
+    ].filter(Boolean));
   }
   unit.addEventListener('change',update);
   remedy.addEventListener('change',update);

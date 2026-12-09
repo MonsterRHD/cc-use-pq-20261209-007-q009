@@ -2,7 +2,7 @@ export const names = {
   review:'待验收', received:'已验待结', completed:'已结算', rejected:'实物不符', cancelled:'已取消',
   exchange:'换货', refund:'退款', verified:'实物一致', mismatch:'实物不符',
   'at-counter':'柜台保管', quarantined:'已隔离', returned:'已返还',
-  opened:'申请成立', settled:'完成结算',
+  opened:'申请成立', settled:'完成结算', 'terminated-return':'终止并归还',
 };
 
 export function n(tag, attributes = {}, ...children) {

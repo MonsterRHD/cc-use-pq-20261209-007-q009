@@ -86,6 +86,29 @@ export function cancelClaim(claim, input, now) {
   return claim;
 }
 
+// 跨班交接后，当前保管人对“收下但未结算”的原衣终止办理并当场归还原物。
+// 已正式结算（尤其已退款）的案件不走这条路，退款隔离品继续可查、不可借此复活权益。
+export function terminateReturn(data, claim, input, now) {
+  checkVersion(claim, input);
+  requireFact(claim.status === 'received', 'return-not-available',
+    claim.status === 'completed'
+      ? (claim.settlement?.kind === 'refund'
+        ? '该件已正式退款并隔离，不能按终止归还路径退回或重新申请'
+        : '该售后已正式结算，不能终止归还')
+      : '只有已收下、尚未结算的原衣可由当前保管人终止并归还', 409,
+    { status: claim.status });
+  const item = claim.custody ? data.custody[claim.custody] : null;
+  requireFact(item && item.state === 'at-counter', 'item-not-holding',
+    '原物已不在柜台保管，不能再次归还', 409);
+  const note = words(input.note, '归还说明');
+  claim.status = 'cancelled';
+  record(claim, 'terminated-return', input.actor, note, now);
+  item.state = 'returned';
+  item.changes.push({ at: now, state: 'returned', note, actor: input.actor, kind: 'terminate-return' });
+  item.returnedAt = now;
+  return claim;
+}
+
 export function claimView(data, claim, now) {
   return {
     ...claim, title: variantOf(data, claim.variant).title, reasonText: reasons[claim.reason],

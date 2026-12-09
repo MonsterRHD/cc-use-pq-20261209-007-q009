@@ -1,8 +1,9 @@
 import { authorize, code, requireFact } from '../ledger/input.js';
 import { addSale, variantOf } from '../ledger/sales.js';
 import { adjustStock, shelfOf } from '../ledger/shelf.js';
-import { claimOf, claimView, openClaim, checkItem, closeClaim, cancelClaim } from './cases.js';
+import { claimOf, claimView, openClaim, checkItem, closeClaim, cancelClaim, terminateReturn } from './cases.js';
 import { changeCustody } from './custody.js';
+import { handoverBoard, handoverOf, handoverView, createHandover } from './handover.js';
 import { saleView, summary, warehouse, checkoutLines } from './activity.js';
 
 import { closeout, shelfJournal } from './reconciliation.js';
@@ -78,6 +79,28 @@ export class Counter {
     authorize(body.actor, 'stock');
     return this.ledger.commit('custody/' + tag, body,
       (data, now) => ({ item: changeCustody(data, tag, body, now) }));
+  }
+
+  handovers() {
+    return this.ledger.read(data => handoverBoard(data));
+  }
+
+  handover(id) {
+    return this.ledger.read(data => handoverView(data, handoverOf(data, id)));
+  }
+
+  handoverEntry(body) {
+    authorize(body.actor, 'stock');
+    return this.ledger.commit('handover', body,
+      (data, now) => ({ handover: handoverView(data, createHandover(data, body, now)) }));
+  }
+
+  returnCase(id, body) {
+    authorize(body.actor, 'stock');
+    return this.ledger.commit('return/' + id, body, (data, now) => {
+      const claim = terminateReturn(data, claimOf(data, id), body, now);
+      return { claim: claimView(data, claim, now), item: data.custody[claim.custody] };
+    });
   }
 
   count(body) {

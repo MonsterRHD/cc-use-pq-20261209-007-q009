@@ -41,12 +41,16 @@ export async function render(context) {
   const filter = select('保管状态',[['','全部'],['at-counter','柜台保管'],['quarantined','已隔离'],['returned','已返还']]);
   filter.value = context.id;
   filter.addEventListener('change', () => context.show('stock',filter.value));
-  context.root.replaceChildren(n('div',{ class:'heading' },n('h2',{},'库存与保管'),open(context,'queue','','返回柜台')),
+  context.root.replaceChildren(n('div',{ class:'heading' },n('h2',{},'库存与保管'),
+    n('span',{ class:'heading-actions' },
+      open(context,'handover','','办理跨班交接'),
+      open(context,'queue','','返回柜台'))),
     panel('可售库存',table(['规格','账面','已预留','可用'],stock.shelves.map(row => [open(context,'journal',row.id,row.title),row.stock,row.held,row.available]))),
     countForm(context,stock.shelves),
-    panel('已收实物',field('筛选',filter),table(['保管签','售后单','状态','说明','交接'],stock.items.map(item => [
-      item.tag,open(context,'case',item.claim,item.claim),state(item.state),item.note,
-      item.state === 'at-counter' ? movement(context,item) : item.changes.at(-1).note,
+    panel('已收实物与暂存柜',field('筛选',filter),table(['保管签','售后单','状态','保管人','说明','交接'],stock.items.map(item => [
+      item.tag,open(context,'case',item.claim,item.claim),state(item.state),item.keeper ?? '柜台',
+      item.note,
+      item.state === 'at-counter' ? movement(context,item) : item.changes.at(-1)?.note ?? '—',
     ]))),
     panel('盘点记录',table(['规格','盘点前','实有','依据','时间'],stock.counts.map(row => [
       row.variant,row.before,row.after,row.note,row.at,

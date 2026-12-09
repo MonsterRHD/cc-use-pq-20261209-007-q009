@@ -6,6 +6,7 @@
   line-height: 1.55;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 header {
   background: #422c3a;
@@ -47,8 +48,23 @@ button:disabled { opacity:.65; cursor:default; }
 .error,[role=alert] { color:#96392b; }
 fieldset { border:1px solid #e5dce1; margin:6px 0; }
 :focus-visible { outline:2px solid #a56784; outline-offset:2px; }
+.heading-actions { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; }
+.hint { color:#695d63; font-size:14px; margin:6px 0 12px; }
+.ho-row { border:1px solid #e5dce1; border-radius:6px; padding:10px 12px 4px; margin:10px 0; background:#fdf9fa; }
+.ho-head { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:0 0 4px; font-size:14px; }
+.ho { display:inline-block; padding:1px 8px; border-radius:4px; font-size:13px; white-space:nowrap; }
+.ho.received { color:#405948; background:#e7eee5; }
+.ho.not-handed { color:#79482d; background:#f4e5da; }
+.cat { display:inline-block; padding:1px 8px; border-radius:4px; font-size:13px; color:#56394b; background:#f6e6ed; }
+.cat.refunded { color:#405948; background:#e7eee5; }
+.cat.mismatch,.cat.cancelled { color:#79482d; background:#f4e5da; }
+.keeper { color:#56394b; }
+.ho-money { font-size:13px; color:#79482d; }
 @media (max-width: 560px) {
+  header { padding: 14px 16px; }
+  nav { gap: 10px 16px; }
   .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .panel { padding: 12px; }
   .stats article { padding: 9px; }
+  .ho-row { padding: 9px 10px 2px; }
 }
