@@ -1,0 +1,14 @@
+{
+  "name": "junior-garment-returns",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {"node": "22.23.4"},
+  "scripts": {
+    "start": "node app.js",
+    "test": "node --test tests/*.test.js",
+    "build": "node delivery/compile.js",
+    "acceptance": "node delivery/chromium.js"
+  },
+  "dependencies": {"rollup": "3.29.5", "playwright-core": "1.56.0"}
+}
